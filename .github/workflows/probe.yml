@@ -1,0 +1,28 @@
+# Read-only: report HTTP status, content type and size for candidate data sources, and the
+# first lines of small text responses. Writes nothing.
+name: Probe data sources
+on:
+  workflow_dispatch:
+    inputs:
+      urls:
+        description: "One URL per line"
+        required: true
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe
+        env:
+          URLS: ${{ inputs.urls }}
+        run: |
+          printf '%s\n' "$URLS" | while IFS= read -r u; do
+            [ -z "$u" ] && continue
+            echo "=================================================="
+            echo "$u"
+            curl -sSL -m 60 -o /tmp/body -D /tmp/head -w 'status=%{http_code} size=%{size_download} type=%{content_type}\n' "$u" || echo "FAILED"
+            grep -iE '^(content-disposition|content-length|last-modified)' /tmp/head || true
+            if file /tmp/body | grep -qiE 'text|xml|json|html'; then head -c 3000 /tmp/body; echo; fi
+            if file /tmp/body | grep -qi 'zip'; then python3 -c "import zipfile;z=zipfile.ZipFile('/tmp/body');[print(i.filename,i.file_size) for i in z.infolist()[:40]]"; fi
+          done

@@ -1,0 +1,69 @@
+# Build a study end to end where the label sources are reachable: points from the open
+# labels, AlphaEarth features, optional Sentinel-2 + foundation-model features, scores and
+# figures. Opens a pull request with the results; nothing is merged automatically.
+name: Run a study (pull request)
+
+on:
+  workflow_dispatch:
+    inputs:
+      study:
+        description: "soil_carbon, landslides, land_cover or solar"
+        required: true
+      rebuild_points:
+        description: "Rebuild the points from the label source (true/false)"
+        default: "false"
+      fm:
+        description: "Also add Sentinel-2 and foundation-model features (true/false)"
+        default: "true"
+      models:
+        description: "Models for fm features (comma separated)"
+        default: "TerraMind 1.0 tiny,Prithvi-EO-2.0 300M"
+      max_points:
+        description: "Points per year for the foundation-model features"
+        default: "1200"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      OMP_NUM_THREADS: "2"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          pip install -e ".[dev]"
+          if [ "${{ inputs.fm }}" = "true" ]; then pip install -e ".[fm]"; fi
+      - name: Points
+        if: inputs.rebuild_points == 'true' || hashFiles(format('data/points/{0}.parquet', inputs.study)) == ''
+        run: geofm-italy points ${{ inputs.study }}
+      - name: AlphaEarth features
+        run: geofm-italy aef ${{ inputs.study }}
+      - name: Sentinel-2 and foundation-model features
+        if: inputs.fm == 'true'
+        run: |
+          IFS=',' read -ra M <<< "${{ inputs.models }}"
+          python scripts/fm_features.py ${{ inputs.study }} --max-points ${{ inputs.max_points }} --models "${M[@]}"
+      - name: Score
+        run: geofm-italy score ${{ inputs.study }}
+      - name: Open a pull request
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          branch="study-${{ inputs.study }}-${{ github.run_id }}"
+          git checkout -b "$branch"
+          git add data results docs/figures
+          if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
+          git commit -m "Results for ${{ inputs.study }} (run ${{ github.run_id }})"
+          git push origin "$branch"
+          { echo "Automated run of the **${{ inputs.study }}** study."; echo; cat "results/${{ inputs.study }}.md"; echo;
+            echo "Check the figures in docs/figures before merging."; } > body.md
+          gh pr create --title "Results: ${{ inputs.study }}" --body-file body.md --base main --head "$branch"
