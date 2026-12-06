@@ -1,5 +1,8 @@
 # geofm-italy
 
+[![CI](https://github.com/mvittorio-dev/geofm-italy/actions/workflows/ci.yml/badge.svg)](https://github.com/mvittorio-dev/geofm-italy/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 **Testing Earth-observation foundation models on Italian land and soil questions, with tests that try to break them.**
 
 Foundation models for satellite imagery, such as Google DeepMind's AlphaEarth Foundations, NASA and IBM's Prithvi-EO-2.0 and IBM and ESA's TerraMind, promise good maps from a handful of labels. This repo checks that promise on five Italian problems, using only open data and one evaluation protocol for every model:
@@ -12,7 +15,7 @@ Foundation models for satellite imagery, such as Google DeepMind's AlphaEarth Fo
 
 | Study | Ground truth (open) | Status | Headline |
 |---|---|---|---|
-| 1. Land take 2025, by municipality | ISPRA/SNPA national monitoring, Rapporto 2026 | code ready, first run pending | – |
+| 1. Land take 2025, by municipality | ISPRA/SNPA national monitoring, Rapporto 2026 | pipeline ready (`geofm-italy land_take`), first run pending | – |
 | 2. Land cover across Italy | Eurostat LUCAS 2022 field survey | code ready, first run pending | – |
 | 3. **Topsoil organic carbon** | LUCAS Soil 2018 carbon stocks (Chen et al., 2023) | **done** (AlphaEarth) | R² 0.32 in unseen macro-areas; location alone fails |
 | 4. Ground-mounted solar on farmland, Puglia | OpenStreetMap solar plants | code ready, first run pending | – |
@@ -90,7 +93,7 @@ The window below is about 6 × 6 km at 44.12-44.17° N, 11.81-11.89° E, where t
 
 ## Studies 1, 2 and 4 (code ready, first runs pending)
 
-- **1. Land take.** ISPRA reports that sealed surfaces reached 7.19% of Italy in 2025. ISPRA's 10 m change rasters could not be downloaded when this repo was built: the SINAnet data repository returned errors. So the test works at municipality level. For each municipality it reads the AlphaEarth embeddings for 2024 and 2025 at fixed random points, then checks whether their change ranks municipalities by ISPRA's hectares of new land take in 2025 ([`land_take.py`](src/geofm_italy/studies/land_take.py)).
+- **1. Land take.** ISPRA reports that sealed surfaces reached 7.19% of Italy in 2025. ISPRA's 10 m change rasters could not be downloaded when this repo was built: the SINAnet data repository returned errors. So the test works at municipality level. For each municipality it reads the AlphaEarth embeddings for 2024 and 2025 at fixed random points, then checks whether their change ranks municipalities by ISPRA's hectares of new land take in 2025 ([`land_take.py`](src/geofm_italy/studies/land_take.py)). Municipality area alone is scored as a baseline, because large municipalities record more hectares of anything, and the test is repeated on hectares per km², which removes size.
 - **2. Land cover.** This uses the main land cover class at LUCAS 2022 field points in Italy (8 classes) and tests three things: few labels, a north-to-south transfer, and how the foundation models compare with raw Sentinel-2 bands ([`land_cover.py`](src/geofm_italy/studies/land_cover.py)).
 - **4. Solar farms on farmland.** ISPRA singles out ground-mounted photovoltaics as a main driver of new land take, with the largest increases around Foggia. The labels are solar plant outlines of at least 1 ha mapped in OpenStreetMap in Puglia, tested in four north-south bands ([`solar.py`](src/geofm_italy/studies/solar.py)). OSM is incomplete, and maps made from it carry that caveat.
 
@@ -104,9 +107,10 @@ geofm-italy points soil_carbon          # build the labelled points from the ope
 geofm-italy aef soil_carbon 2018        # read AlphaEarth embeddings for those points
 geofm-italy score soil_carbon           # results/, docs/figures/, Markdown table
 python scripts/fm_features.py soil_carbon --models "TerraMind 1.0 tiny" "Prithvi-EO-2.0 300M"
+geofm-italy land_take --regions Puglia Veneto   # study 1, end to end, by municipality
 ```
 
-**Adding a model** takes one Parquet file in `data/features/<study>/`: an `id` column plus one column per feature. The next `geofm-italy score` includes it. Points, features and results are kept as plain Parquet files, so the comparison can be checked without rerunning anything.
+**Adding a model** takes one Parquet file in `data/features/<study>/`: an `id` column plus one column per feature. The next `geofm-italy score` includes it. Points, features and results are kept as plain Parquet files, so the comparison can be checked without rerunning anything. When a feature set covers only some of the points (the foundation models are run on a capped sample), every feature set is scored on that same subset, so the rows stay comparable.
 
 **On GitHub,** *Actions → Run a study (pull request)* builds a study end to end, including the Sentinel-2 and foundation-model features, and opens a pull request with the results. *Probe data sources* is a read-only check of a download link.
 

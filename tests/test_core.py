@@ -51,3 +51,38 @@ def test_markdown_table_and_feature_store(tmp_path, monkeypatch):
     assert list(got) == ["Model A 2020"]
     assert np.isnan(got["Model A 2020"][2]).all() and (got["Model A 2020"][0] == 1).all()
     assert store.feature_meta("toy")["year"].iloc[0] == "2020"
+
+
+def test_land_take_finds_columns_in_a_two_row_header(tmp_path):
+    from geofm_italy.studies import land_take as L
+    raw = pd.DataFrame([
+        ["Tabella: indicatori comunali", None, None, None, None],
+        [None, None, "Suolo consumato 2025", "Consumo di suolo netto 2024-2025", None],
+        ["Codice ISTAT comune", "Comune", "ha", "ha", "%"],
+        [1001, "Agliè", 120.5, 0.8, 1.2],
+        [1002, "Airasca", 300.0, 2.5, 3.1],
+        [None, None, None, None, None],
+    ])
+    path = tmp_path / "ind.xlsx"
+    with pd.ExcelWriter(path) as w:
+        pd.DataFrame([["cover sheet"]]).to_excel(w, sheet_name="Note", header=False, index=False)
+        raw.to_excel(w, sheet_name="Comuni", header=False, index=False)
+    ind = L.load_indicators(path)
+    assert ind.set_index("muni")["new_ha"].to_dict() == {1001: 0.8, 1002: 2.5}
+
+
+def test_land_take_change_summary_and_scores():
+    from geofm_italy.studies import land_take as L
+    rng = np.random.default_rng(0)
+    n_muni, per = 40, 20
+    pts = pd.DataFrame({"muni": np.repeat(np.arange(n_muni), per)})
+    before = rng.normal(size=(n_muni * per, 64))
+    step = np.repeat(np.linspace(0, 1, n_muni), per)[:, None]   # more change where more land take
+    after = before + step * rng.normal(size=before.shape) * 0.2
+    tab = L.change_summary(pts, before, after)
+    tab["new_ha"] = np.linspace(0, 10, n_muni)
+    tab["area_km2"] = rng.uniform(5, 50, n_muni)
+    sc = L.score_table(tab).set_index("signal")
+    assert sc.loc["AlphaEarth mean change 2024-2025", "rho_ha"] > 0.9
+    assert abs(sc.loc["Municipality area only", "rho_ha"]) < 0.5
+    assert "| Municipality area only |" in L.markdown(sc.reset_index(), n_muni, ["Toy"])

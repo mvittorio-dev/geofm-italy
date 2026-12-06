@@ -73,8 +73,10 @@ def run(features: dict, y, task: str, groups=None, budgets=(None,), seeds=(0, 1,
         head_names=None, n_random_folds: int = 5) -> pd.DataFrame:
     """Score every feature set with the same heads, splits, budgets and seeds.
 
-    ``features``: name -> (n, d) array (rows with NaN are dropped for that feature set only
-    if they are NaN in every feature set; otherwise imputed with the training mean).
+    ``features``: name -> (n, d) array. A row that is entirely NaN in *any* feature set is
+    dropped for all of them, so every feature set is scored on exactly the same rows (when a
+    model covers only a subset of points, all models are compared on that subset). Scattered
+    NaN values inside a row are imputed with the training mean.
     ``groups``: per-row group labels for the spatial split (leave-one-group-out).
     """
     y = np.asarray(y)

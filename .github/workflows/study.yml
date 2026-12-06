@@ -7,8 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       study:
-        description: "soil_carbon, landslides, land_cover or solar"
+        description: "Study to run"
         required: true
+        type: choice
+        options: [soil_carbon, landslides, land_cover, solar, land_take]
+      regions:
+        description: "land_take only: regions (space separated, ISTAT names)"
+        default: "Puglia Veneto"
       rebuild_points:
         description: "Rebuild the points from the label source (true/false)"
         default: "false"
@@ -41,18 +46,25 @@ jobs:
       - name: Install
         run: |
           pip install -e ".[dev]"
-          if [ "${{ inputs.fm }}" = "true" ]; then pip install -e ".[fm]"; fi
+          if [ "${{ inputs.fm }}" = "true" ] && [ "${{ inputs.study }}" != "land_take" ]; then pip install -e ".[fm]"; fi
+      - name: Land take (study 1, municipality level)
+        if: inputs.study == 'land_take'
+        env:
+          REGIONS: ${{ inputs.regions }}
+        run: geofm-italy land_take --regions $REGIONS
       - name: Points
-        if: inputs.rebuild_points == 'true' || hashFiles(format('data/points/{0}.parquet', inputs.study)) == ''
+        if: inputs.study != 'land_take' && (inputs.rebuild_points == 'true' || hashFiles(format('data/points/{0}.parquet', inputs.study)) == '')
         run: geofm-italy points ${{ inputs.study }}
       - name: AlphaEarth features
+        if: inputs.study != 'land_take'
         run: geofm-italy aef ${{ inputs.study }}
       - name: Sentinel-2 and foundation-model features
-        if: inputs.fm == 'true'
+        if: inputs.fm == 'true' && inputs.study != 'land_take'
         run: |
           IFS=',' read -ra M <<< "${{ inputs.models }}"
           python scripts/fm_features.py ${{ inputs.study }} --max-points ${{ inputs.max_points }} --models "${M[@]}"
       - name: Score
+        if: inputs.study != 'land_take'
         run: geofm-italy score ${{ inputs.study }}
       - name: Open a pull request
         run: |

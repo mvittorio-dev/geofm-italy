@@ -4,6 +4,7 @@
     geofm-italy aef soil_carbon 2018          # add AlphaEarth features for a year (or two years)
     geofm-italy score soil_carbon             # results/<study>.parquet, figures, Markdown table
     geofm-italy models                        # foundation models TerraTorch can build here
+    geofm-italy land_take --regions Puglia Veneto   # study 1, municipality level, end to end
 
 Foundation-model features (Prithvi, TerraMind) are added by ``scripts/fm_features.py``,
 which needs Sentinel-2 access and the model weights; the GitHub workflow runs it.
@@ -96,6 +97,10 @@ def main(argv=None):
     b = sub.add_parser("aef"); b.add_argument("study", choices=STUDIES); b.add_argument("years", nargs="*", type=int)
     c = sub.add_parser("score"); c.add_argument("study", choices=STUDIES)
     sub.add_parser("models")
+    d = sub.add_parser("land_take", help="study 1: AlphaEarth change vs ISPRA new land take, by municipality")
+    d.add_argument("--regions", nargs="+", default=["Puglia", "Veneto"], help="region names as in ISTAT")
+    d.add_argument("--per-muni", type=int, default=30, help="fixed random points per municipality")
+    d.add_argument("--xlsx", help="local copy of the ISPRA indicators spreadsheet (default: download)")
     args = p.parse_args(argv)
     if args.cmd == "points":
         print(build_points(args.study, args.regions))
@@ -106,6 +111,9 @@ def main(argv=None):
     elif args.cmd == "models":
         from . import fm
         print("\n".join(fm.available()))
+    elif args.cmd == "land_take":
+        from .studies import land_take
+        land_take.run(tuple(args.regions), per_muni=args.per_muni, indicators=args.xlsx)
     return 0
 
 
