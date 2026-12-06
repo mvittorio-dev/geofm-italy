@@ -86,3 +86,18 @@ def test_land_take_change_summary_and_scores():
     assert sc.loc["AlphaEarth mean change 2024-2025", "rho_ha"] > 0.9
     assert abs(sc.loc["Municipality area only", "rho_ha"]) < 0.5
     assert "| Municipality area only |" in L.markdown(sc.reset_index(), n_muni, ["Toy"])
+
+
+def test_every_chart_type_draws(tmp_path):
+    for task, metric in (("regression", "r2"), ("classification", "auc")):
+        feats, y, g = _toy(task)
+        feats["Location only"] = np.random.default_rng(1).normal(size=(len(y), 2))
+        res = evaluate.run(feats, y, task, groups=g, budgets=(50, None), seeds=(0,))
+        plots.gap_chart(res, metric, tmp_path / f"gap_{metric}.png", "Title", subtitle="A long subtitle " * 12,
+                        note="note")
+        plots.label_curve(res, metric, tmp_path / f"labels_{metric}.png", "Title")
+        plots.by_area(res, metric, tmp_path / f"areas_{metric}.png", "Title", area_names={"a": "Area A"})
+        plots.overview([(res, metric, "Panel", metric, None)], tmp_path / f"overview_{metric}.png", "Title")
+    assert len(list(tmp_path.glob("*.png"))) == 8
+    cols = plots.colours(["Location only", "Model B", "Model A"])
+    assert cols["Location only"] == plots.BASELINE and cols["Model A"] == plots.PALETTE[0]

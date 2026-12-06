@@ -47,24 +47,8 @@ transform = geoout.grid_transform(xmin, ymax, RES)
 geoout.write_geotiff(root / "docs" / "sample_outputs" / "soil_carbon_pred_5km.tif", grid.astype("float32"), transform,
                      "EPSG:3035", nodata=np.nan, band_names=["soc_stock_pred_kg_m2"],
                      tags={"source": "AlphaEarth 2018 + LUCAS 2018 SOC (Chen et al. 2023)", "note": "illustration"})
-import matplotlib  # noqa: E402
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-fig, axes = plt.subplots(1, 2, figsize=(11, 6.6))
-ext = geoout.extent(transform, grid.shape)
-im = axes[0].imshow(grid, extent=ext, cmap="YlOrBr", vmin=np.nanpercentile(grid, 2), vmax=np.nanpercentile(grid, 98))
-reg.boundary.plot(ax=axes[0], color="#555", lw=0.4)
-axes[0].set_title("Predicted SOC stock, 5 km cells (AlphaEarth 2018)", fontsize=10)
-plt.colorbar(im, ax=axes[0], shrink=0.7, label="kg m$^{-2}$ (0-20 cm)")
-sp = gpd.GeoDataFrame(pts_s, geometry=gpd.points_from_xy(pts_s.lon, pts_s.lat), crs=4326).to_crs(3035)
-reg.boundary.plot(ax=axes[1], color="#555", lw=0.4)
-sp.plot(ax=axes[1], column="soc_stock", cmap="YlOrBr", markersize=6, vmin=np.nanpercentile(grid, 2),
-        vmax=np.nanpercentile(grid, 98))
-axes[1].set_title(f"LUCAS 2018 samples used for training (n={len(sp)})", fontsize=10)
-for ax in axes:
-    ax.set_axis_off()
-fig.text(0.01, 0.01, "Embeddings: " + aef.ATTRIBUTION + " Samples: Chen et al. (2023), LUCAS Soil 2018. "
-         "Boundaries: ISTAT. Illustration only, not a soil map.", fontsize=6.5, color="#555")
-fig.tight_layout()
-fig.savefig(root / "docs" / "figures" / "soil_carbon_map.png", dpi=140)
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import draw_maps  # noqa: E402
+
+draw_maps.soil_map()
 print("done")

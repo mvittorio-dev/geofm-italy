@@ -49,24 +49,8 @@ geoout.write_geotiff(out / "landslide_probability_10m.tif", prob, tr, "EPSG:4326
 inside = inv[inv.intersects(win.iloc[0])].clip(win.iloc[0]).to_crs(4326)
 geoout.write_vector(inside[["PID", "AREA", "CONFIDENCE", "geometry"]], out / "landslides_window.gpkg", layer="inventory")
 
-import matplotlib  # noqa: E402
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-fig, axes = plt.subplots(1, 2, figsize=(11, 5.6), sharex=True, sharey=True)
-ext = geoout.extent(tr, prob.shape)
-diff = np.linalg.norm(b - a, axis=0)
-im0 = axes[0].imshow(diff, extent=ext, cmap="magma", vmin=0, vmax=np.nanpercentile(diff, 99))
-axes[0].set_title("How much the embedding changed, 2022 to 2023", fontsize=10)
-plt.colorbar(im0, ax=axes[0], shrink=0.75, label="Euclidean distance")
-im1 = axes[1].imshow(prob, extent=ext, cmap="YlOrRd", vmin=0, vmax=1)
-inside.boundary.plot(ax=axes[1], color="#1f4e9c", lw=0.5)
-axes[1].set_title("Predicted landslide probability, with mapped landslides (blue)", fontsize=10)
-plt.colorbar(im1, ax=axes[1], shrink=0.75, label="probability")
-for ax in axes:
-    ax.set_xlabel("longitude")
-axes[0].set_ylabel("latitude")
-fig.text(0.01, 0.01, "Embeddings: " + aef.ATTRIBUTION + " Inventory: Filipponi et al. (2024), PlanetScope rapid mapping, "
-         "CC BY 4.0.", fontsize=6.5, color="#555")
-fig.tight_layout()
-fig.savefig(store.ROOT / "docs" / "figures" / "landslides_map.png", dpi=140)
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import draw_maps  # noqa: E402
+
+draw_maps.landslide_map()
 print("done")
