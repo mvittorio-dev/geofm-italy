@@ -118,6 +118,10 @@ The map shows something the scores hide: **the model marks far more ground as li
 - **2. Land cover.** The main land cover recorded by surveyors at LUCAS 2022 field points (8 classes, from farmland to water). It tests few examples, a north-to-south transfer, and foundation models against plain Sentinel-2 bands ([`land_cover.py`](src/geofm_italy/studies/land_cover.py)).
 - **4. Solar farms on farmland.** ISPRA singles out ground-mounted solar panels as a main driver of new land take, with the largest increases around Foggia. Labels are solar plants of at least 1 ha mapped in OpenStreetMap in Puglia, tested in four north-south bands ([`solar.py`](src/geofm_italy/studies/solar.py)). OpenStreetMap is incomplete, and maps made from it carry that caveat.
 
+## Learning with this repo
+
+If you are studying geospatial AI, this repo doubles as a course module: what embeddings are, why every model must be tested in a part of Italy it has never seen, how many labels are enough, and what a model is really recognising (with exercises that run offline on the cached data). The questions and exercises are in [LEARNING.md](LEARNING.md), with answer sketches you can open after trying them. Corrections and better answers are welcome.
+
 ## Glossary
 
 | Term | Meaning |
